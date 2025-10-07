@@ -1,6 +1,6 @@
-package game.service.impl;
+package programm.service.impl;
 
-import game.service.PsyService;
+import programm.service.PsyService;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import org.springframework.stereotype.Service;

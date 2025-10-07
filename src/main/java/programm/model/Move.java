@@ -1,4 +1,4 @@
-package game.model;
+package programm.model;
 
 public enum Move {
 
