@@ -1,0 +1,5 @@
+server:
+  port: 5201
+  error:
+    include-binding-errors: always
+    include-message: always
