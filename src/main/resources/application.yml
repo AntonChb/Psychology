@@ -3,3 +3,9 @@ server:
   error:
     include-binding-errors: always
     include-message: always
+
+neural:
+  net:
+    api:
+      url: "https://api.deepseek.com/v1/chat/completions"
+      key: "sk-42b130408a154a30ba5fedee86659a86"
