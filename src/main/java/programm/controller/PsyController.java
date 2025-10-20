@@ -27,10 +27,13 @@ public class PsyController {
     }
 
     @PostMapping(value = "/request_psy")
-    @Operation(operationId = "Запрос психологу")
+    @Operation(
+            summary = "Запрос психологу",
+            description = "Отправляет запрос к психологу"
+    )
     public String getRequestPsy(
-            @RequestParam(required = true, value = "request") String request) {
-
-        return psyService.getRequestPsy(request);
+            @RequestParam String request,
+            @RequestParam String userId) {
+        return psyService.getRequestPsy(request, userId);
     }
 }

@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Data
 @Service
@@ -29,15 +30,28 @@ public class PsyServiceImpl implements PsyService {
     private final NeuralNetConfig neuralNetConfig;
     private final Promt promt;
 
-    @Override
-    public String getRequest(String request) {
-        return "saa";
-    }
+    private final Map<String, List<Map<String, String>>> userConversations = new ConcurrentHashMap<>();
 
     @Override
-    public String getRequestPsy(String request) {
+    public String getRequestPsy(String request, String userId) {
         try {
-            String jsonRequestBody = createApiRequestBody(promt.getPromtPsy() + " " + request);
+            List<Map<String, String>> messages = userConversations.computeIfAbsent(userId, k -> new ArrayList<>());
+
+            if (messages.isEmpty()) {
+                // Первое сообщение - добавляем системный промт
+                Map<String, String> systemMessage = new HashMap<>();
+                systemMessage.put("role", "system");
+                systemMessage.put("content", promt.getPromtPsy());
+                messages.add(systemMessage);
+            }
+
+            // Добавляем сообщение пользователя
+            Map<String, String> userMessage = new HashMap<>();
+            userMessage.put("role", "user");
+            userMessage.put("content", request);
+            messages.add(userMessage);
+
+            String jsonRequestBody = createApiRequestBodyWithHistory(messages);
 
             HttpRequest httpRequest = HttpRequest.newBuilder()
                     .uri(URI.create(neuralNetConfig.getUrl()))
@@ -49,7 +63,15 @@ public class PsyServiceImpl implements PsyService {
             HttpResponse<String> response = httpClient.send(httpRequest, HttpResponse.BodyHandlers.ofString());
 
             if (response.statusCode() == 200) {
-                return extractResponseFromApi(response.body());
+                String aiResponse = extractResponseFromApi(response.body());
+
+                // Сохраняем ответ AI в историю
+                Map<String, String> assistantMessage = new HashMap<>();
+                assistantMessage.put("role", "assistant");
+                assistantMessage.put("content", aiResponse);
+                messages.add(assistantMessage);
+
+                return aiResponse;
             } else {
                 System.err.println("API Error. Status: " + response.statusCode() + ", Body: " + response.body());
                 return "Извините, сейчас я не могу ответить.";
@@ -61,20 +83,18 @@ public class PsyServiceImpl implements PsyService {
         }
     }
 
-    private String createApiRequestBody(String userRequest) throws IOException {
+    private String createApiRequestBodyWithHistory(List<Map<String, String>> messages) throws IOException {
         Map<String, Object> requestBody = new HashMap<>();
         requestBody.put("model", "deepseek-chat");
-
-        List<Map<String, String>> messages = new ArrayList<>();
-        Map<String, String> message = new HashMap<>();
-        message.put("role", "user");
-        message.put("content", userRequest);
-        messages.add(message);
-
         requestBody.put("messages", messages);
-        requestBody.put("max_tokens", 100);
+        requestBody.put("max_tokens", 5000);
 
         return objectMapper.writeValueAsString(requestBody);
+    }
+
+    // Метод для очистки истории
+    public void clearConversationHistory(String userId) {
+        userConversations.remove(userId);
     }
 
     private String extractResponseFromApi(String apiResponseBody) throws IOException {
@@ -91,5 +111,10 @@ public class PsyServiceImpl implements PsyService {
         }
 
         return "Не удалось получить текстовый ответ от нейросети.";
+    }
+
+    @Override
+    public String getRequest(String request) {
+        return "";
     }
 }
